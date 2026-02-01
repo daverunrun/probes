@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Randomized Math Problem Generator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind to use the Inter font -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Roboto+Mono:wght+400;700&display=swap');
+
+        /* Shared base styles for all problem cells */
+        .problem-cell {
+            font-family: 'Roboto Mono', monospace; /* Monospace font for math display */
+            line-height: 1.2;
+            display: flex;
+            padding: 0.5rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            min-height: 80px; /* Consistent height for grid */
+        }
+
+        /* --- Vertical Format Styles (Add, Sub, Mult) --- */
+        .vertical-problem {
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center; /* Center the content block horizontally */
+            font-size: 1.125rem;
+            width: 100%; /* Ensures centering works relative to the whole cell width */
+        }
+        
+        /* UPDATED: Wrapper now sizes dynamically to its content for tightest centering */
+        .vertical-content-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end; /* Keep individual numbers right-aligned for place value */
+        }
+
+        .vertical-problem .problem-operand {
+            padding-right: 0.5rem;
+        }
+
+        /* UPDATED: Line width is 100% of the content wrapper */
+        .vertical-problem .problem-line {
+            border-bottom: 2px solid black; 
+            width: 100%; /* Now uses 100% of the dynamically sized wrapper */
+            margin-top: 0.1rem; 
+        }
+
+        /* --- Horizontal Format Styles (All operations) --- */
+        .horizontal-problem {
+            flex-direction: row;
+            justify-content: flex-start;
+            align-items: center;
+            font-size: 1.125rem; /* Standardized size */
+            padding-left: 1rem; 
+        }
+        
+        .horizontal-content {
+            white-space: nowrap; /* Prevents wrapping of horizontal problems */
+            display: flex;
+            align-items: flex-end; /* Aligns content to the bottom (baseline) for standard equations */
+        }
+        
+        /* New class for fraction problems to vertically center the equals sign */
+        .centered-content {
+            white-space: nowrap;
+            display: flex;
+            align-items: center; /* Vertically center the content, aligning the '=' to the middle of the fraction */
+        }
+
+
+        .horizontal-problem .answer-space {
+            display: inline-block;
+            border-bottom: 2px solid #9ca3af; /* Gray line for answer */
+            margin-left: 0.5rem; 
+            width: 4rem; 
+        }
+        
+        /* Correction for fraction division blank: pushes the blank down when content is centered */
+        .centered-content .answer-space {
+            position: relative;
+            top: 8px; 
+        }
+
+        /* --- Grid Structure (Screen View) --- */
+        .problem-container {
+            /* Enforce 4-column layout for both screen and print */
+            grid-template-columns: repeat(4, 1fr);
+        }
+        
+        /* --- Print Specific Styles and Optimizations for Single Page Letter Format --- */
+        .print-only {
+            display: none;
+        }
+
+        @media print {
+            /* Ensure maximum printable area on a letter page */
+            @page {
+                margin: 0.5in !important;
+            }
+            body {
+                margin: 0;
+                padding: 0;
+                -webkit-print-color-adjust: exact; /* For colors/borders in modern browsers */
+            }
+            #controls-panel {
+                display: none;
+            }
+            
+            /* CRITICAL: Ensures all elements with this class are hidden in print view */
+            .print-hidden {
+                display: none !important; 
+            }
+            
+            .print-only {
+                display: block !important; /* Show name and title header */
+            }
+
+            /* Main Problem Area adjustments */
+            #problem-output { 
+                padding: 0 !important; 
+                margin: 0 !important; 
+                box-shadow: none !important;
+                background-color: white !important;
+            }
+            
+            /* Grid Optimization - TIGHTER SPACING */
+            .problem-container {
+                display: grid !important;
+                grid-template-columns: repeat(4, 1fr) !important; /* Ensures 4 columns in print */
+                gap: 1rem !important; /* REDUCED GAP for better fit */
+                max-width: none !important;
+            }
+
+            /* Problem Cell Optimization - REDUCED SIZE AND PADDING */
+            .problem-cell {
+                padding: 0.5rem !important; /* Reduced padding */
+                min-height: 85px !important; /* Reduced cell height */
+                border: 1px solid #ddd;
+            }
+            
+            /* Font Size Reduction for Print - REDUCED FONT SIZE */
+            .vertical-problem .problem-operand,
+            .horizontal-problem .horizontal-content, 
+            .horizontal-problem .centered-content {
+                font-size: 14pt !important; /* Smaller font for better vertical packing */
+                padding-right: 0;
+            }
+            
+            /* Line width is 100% of the content wrapper in print */
+            .vertical-problem .problem-line {
+                border-bottom: 2px solid black;
+                width: 100%; 
+                margin-top: 0.1rem; 
+            }
+            .vertical-problem .problem-operand.answer-line-print {
+                height: 1.25rem; /* Tighter answer line height in print */
+            }
+
+            .horizontal-problem .answer-space {
+                border-bottom: 2px solid black !important;
+                width: 80px; /* Increased width for writing space */
+            }
+            .horizontal-problem {
+                padding-left: 0.5rem;
+            }
+            .centered-content .answer-space {
+                top: 5px; /* Adjust vertical alignment slightly */
+            }
+
+            /* Hide the main title on the printed page, use the new header */
+            h1 {
+                display: none;
+            }
+
+            /* Force copyright text to be dark for printing */
+            #copyright-footer {
+                color: #000 !important;
+                border-top: none !important; /* Remove screen-only border for cleaner print */
+                padding-top: 0.5rem !important;
+                margin-top: 1.5rem !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- H1 is visible on screen but hidden on print, replaced by worksheet-header -->
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-6 border-b-2 pb-2 print-hidden">Math Problem Worksheet Generator</h1>
+        
+        <!-- STANDARDS DISPLAY (Hidden in Print) -->
+        <div id="standards-display" class="bg-blue-50 border border-blue-200 p-4 rounded-xl shadow-inner mb-6 print-hidden">
+            
+            <!-- NEW: APPROXIMATE INSTRUCTIONAL LEVEL -->
+            <div id="instructional-level" class="text-lg font-bold text-gray-900 mb-2">
+                <span class="font-semibold text-blue-800">Approximate Instructional Level:</span> 
+                <span id="grade-level-display"></span>
+            </div>
+            
+            <h2 class="text-lg font-bold text-blue-700 mb-2">Current Learning Standard Focus</h2>
+            
+            <div id="mls-standard" class="text-gray-700 text-sm mb-2">
+                <span class="font-semibold text-gray-900">Missouri Learning Standard (MLS):</span> 
+                <span id="mls-code" class="font-mono bg-blue-100 px-1 rounded"></span> - 
+                <span id="mls-description"></span>
+            </div>
+            <div id="ccss-standard" class="text-gray-700 text-sm mb-2">
+                <span class="font-semibold text-gray-900">Common Core Standard (CCSS):</span> 
+                <span id="ccss-code" class="font-mono bg-blue-100 px-1 rounded"></span> - 
+                <span id="ccss-description"></span>
+            </div>
+            
+            <!-- I CAN STATEMENT -->
+            <div class="text-gray-900 text-base mt-2 pt-2 border-t border-blue-200">
+                <span class="font-bold text-blue-800">I Can Statement:</span> 
+                <span id="i-can-statement" class="font-semibold">Use the controls to select a learning goal!</span>
+            </div>
+            
+        </div>
+        <!-- END STANDARDS DISPLAY -->
+
+        <!-- Controls Panel (Hidden in Print) -->
+        <div id="controls-panel" class="bg-white p-6 rounded-xl shadow-lg mb-8 print-hidden">
+            <h2 class="text-xl font-semibold text-blue-600 mb-4">Configuration</h2>
+            <form id="problem-form" class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+
+                <!-- 1. Operation Select -->
+                <div>
+                    <label for="operation" class="block text-sm font-medium text-gray-700">Operation</label>
+                    <select id="operation" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+                        <option value="add" selected>Addition (+)</option>
+                        <option value="subtract">Subtraction (-)</option>
+                        <option value="multiply">Multiplication (×)</option>
+                        <option value="divide">Division (÷)</option>
+                    </select>
+                </div>
+
+                <!-- 2a. Addition Strategy Select (Visible only for Addition) -->
+                <div id="addition-strategy-container" class="transition-all duration-300">
+                    <label for="addition-strategy" class="block text-sm font-medium text-gray-700">Addition Strategy</label>
+                    <select id="addition-strategy" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+                        <option value="none" selected>General Random (Basic Facts)</option>
+                        <option value="sums_within_5">Sums within 5</option>
+                        <option value="plus_0_1_2">Plus 0, 1, 2</option>
+                        <option value="ten_and_some_more">10 and Some More</option>
+                        <option value="doubles">Doubles</option>
+                        <option value="near_doubles">Near Doubles</option>
+                        <option value="make_10_bridge">Make 10 (Bridge Strategy)</option>
+                        <option value="two_digit_add_no_regroup">Two-Digit Addition (No Regrouping)</option>
+                        <option value="add_multiples_10_100">Adding Multiples of 10 and 100</option>
+                        <option value="two_digit_add_ones_regroup">Two-Digit Add (Ones Regrouping Only)</option>
+                        <option value="three_digit_add_general_regroup">Three-Digit Add (General Regrouping)</option>
+                    </select>
+                </div>
+
+                <!-- 2b. Subtraction Strategy Select (Visible only for Subtraction) -->
+                 <div id="subtraction-strategy-container" class="hidden transition-all duration-300">
+                    <label for="subtraction-strategy" class="block text-sm font-medium text-gray-700">Subtraction Strategy</label>
+                    <select id="subtraction-strategy" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+                        <option value="none" selected>General Random (Basic Facts)</option>
+                        <option value="subtraction_within_5">Subtraction within 5</option>
+                        <option value="minus_0_1_2">Minus 0, 1, 2</option>
+                        <option value="ten_and_some_more_sub">10 and Some More</option>
+                        <option value="subtraction_doubles">Doubles Facts</option>
+                        <option value="subtraction_near_doubles">Near Doubles Facts</option>
+                        <option value="make_10_sub_bridge">Make 10 (Bridge Strategy)</option>
+                        <option value="two_digit_sub_no_regroup">Two-Digit Subtraction (No Regrouping)</option>
+                        <option value="sub_multiples_10_100">Subtracting Multiples of 10 and 100</option>
+                        <option value="two_digit_sub_tens_regroup">Two-Digit Sub (Tens Regrouping Only)</option>
+                        <option value="three_digit_sub_across_zeros">Three-Digit Sub (Across Zeros)</option>
+                    </select>
+                </div>
+
+                <!-- 2c. Multiplication Strategy Select (Visible only for Multiplication) -->
+                <div id="multiplication-strategy-container" class="hidden transition-all duration-300">
+                    <label for="multiplication-strategy" class="block text-sm font-medium text-gray-700">Multiplication Strategy</label>
+                    <select id="multiplication-strategy" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+                        <option value="none" selected>General Random (Basic Facts)</option>
+                        <option value="mult_by_2">Multiplication by 2</option>
+                        <option value="mult_by_5">Multiplication by 5</option>
+                        <option value="mult_by_10">Multiplication by 10</option>
+                        <option value="squares_near_squares">Squares and Near Squares</option>
+                        <option value="single_digit_random">Random Single Digit Facts</option>
+                        <option value="mult_by_multiples_10">Multiply by Multiples of 10</option>
+                        <option value="single_x_two_no_regroup">Single-Digit x Two-Digit (No Regrouping)</option>
+                        <option value="single_x_two_with_regroup">Single-Digit x Two-Digit (With Regrouping)</option>
+                    </select>
+                </div>
+
+                <!-- 2d. Division Strategy Select (Visible only for Division) -->
+                <div id="division-strategy-container" class="hidden transition-all duration-300">
+                    <label for="division-strategy" class="block text-sm font-medium text-gray-700">Division Strategy</label>
+                    <select id="division-strategy" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border">
+                        <option value="none" selected>General Random (Basic Facts)</option>
+                        <option value="div_by_2">Division by 2</option>
+                        <option value="div_by_5">Division by 5</option>
+                        <option value="div_by_10">Division by 10</option>
+                        <option value="div_squares">Division related to Squares</option>
+                        <option value="single_digit_division">Random Single Digit Division Facts</option>
+                        <option value="div_multiples_10_100">Dividing Multiples of 10/100</option>
+                        <option value="two_digit_div_no_remainder">Two-Digit &divide; One-Digit (No Remainder)</option>
+                        <option value="two_digit_div_with_remainder">Two-Digit &divide; One-Digit (With Remainder)</option>
+                    </select>
+                </div>
+
+                <!-- 5. Generate Button -->
+                <div class="col-span-full sm:col-span-1 flex items-end">
+                    <button type="submit" class="w-full bg-blue-500 hover:bg-blue-600 text-white py-2.5 px-4 rounded-lg shadow-md transition duration-150 transform hover:scale-[1.02]">
+                        Generate 24 Problems
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Problem Display Area -->
+        <div id="problem-output" class="bg-white p-6 rounded-xl shadow-xl">
+            
+            <!-- WORKSHEET HEADER (PRINT ONLY) -->
+            <div id="worksheet-header" class="mb-6 print-only">
+                <h2 id="worksheet-title-display" class="text-2xl font-extrabold text-gray-900 mb-4 border-b pb-2"></h2>
+                <div class="flex justify-between items-center text-lg mb-4">
+                    <span class="font-medium">Name: <span class="inline-block border-b-2 border-gray-700 w-64 h-7 leading-7"></span></span>
+                    <span class="font-medium">Date: <span class="inline-block border-b-2 border-gray-700 w-32 h-7 leading-7"></span></span>
+                </div>
+            </div>
+            <!-- END WORKSHEET HEADER -->
+
+            <div id="problem-grid" class="problem-container grid gap-6">
+                <!-- Problems will be injected here -->
+                <p id="initial-message" class="col-span-4 text-center text-gray-500 py-10">Use the controls above to generate your math problems!</p>
+            </div>
+            
+            <!-- Print and Toggle buttons are marked with 'print-hidden' to ensure they disappear during printing -->
+            <div class="mt-6 flex justify-center space-x-4 print-hidden">
+                <button onclick="window.print()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 py-2 px-4 rounded-lg shadow-sm transition duration-150 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v7a2 2 0 002 2h12a2 2 0 002-2v-7a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm4 9V8h2v5h-2z" clip-rule="evenodd" />
+                    </svg>
+                    Print Worksheet
+                </button>
+            </div>
+            <div class="mt-4 flex justify-center print-hidden">
+                 <button id="toggle-answers-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white py-2 px-4 rounded-lg shadow-md transition duration-150 transform hover:scale-[1.02]">
+                    Show Answers
+                </button>
+            </div>
+
+            <!-- NEW COPYRIGHT FOOTER -->
+            <div id="copyright-footer" class="text-xs text-gray-500 mt-8 text-center pt-4 border-t border-gray-100">
+                © Dr. David J. Wilson
+            </div>
+            <!-- END NEW COPYRIGHT FOOTER -->
+        </div>
+
+    </div>
+
+    <script>
+        const PROBLEM_COUNT = 24;
+        const form = document.getElementById('problem-form');
+        const problemGrid = document.getElementById('problem-grid');
+        const toggleAnswersBtn = document.getElementById('toggle-answers-btn');
+        const operationSelect = document.getElementById('operation');
+        const additionStrategyContainer = document.getElementById('addition-strategy-container');
+        const additionStrategySelect = document.getElementById('addition-strategy');
+        const subtractionStrategyContainer = document.getElementById('subtraction-strategy-container');
+        const subtractionStrategySelect = document.getElementById('subtraction-strategy');
+        const multiplicationStrategyContainer = document.getElementById('multiplication-strategy-container');
+        const multiplicationStrategySelect = document.getElementById('multiplication-strategy');
+        const divisionStrategyContainer = document.getElementById('division-strategy-container'); 
+        const divisionStrategySelect = document.getElementById('division-strategy'); 
+
+        // DOM elements for standards display
+        const gradeLevelDisplayEl = document.getElementById('grade-level-display'); // NEW
+        const mlsCodeEl = document.getElementById('mls-code');
+        const mlsDescriptionEl = document.getElementById('mls-description');
+        const ccssCodeEl = document.getElementById('ccss-code');
+        const ccssDescriptionEl = document.getElementById('ccss-description');
+        const iCanStatementEl = document.getElementById('i-can-statement'); 
+
+        let isAnswersShown = false; // State to track answer visibility
+        let currentProblems = []; // Store problems for answer toggling
+
+        /**
+         * Standard mapping based on operation and strategy.
+         */
+        const STANDARDS_MAP = {
+            // --- ADDITION STANDARDS ---
+            'add': {
+                'sums_within_5': {
+                    mlsCode: 'K.OA.A.1',
+                    mlsDescription: 'Represent addition and subtraction with objects, fingers, mental images, drawings, sounds (e.g., claps), acting out situations, verbal explanations, expressions, or equations.',
+                    ccssCode: 'CCSS.MATH.CONTENT.K.OA.A.1',
+                    ccssDescription: 'Represent addition and subtraction with objects, fingers, mental images, drawings, sounds (e.g., claps), acting out situations, verbal explanations, expressions, or equations.',
+                    iCanStatement: 'I can show how to add and subtract small numbers (up to 5) using objects, pictures, or my fingers.',
+                    gradeLevel: 'Kindergarten' // NEW
+                },
+                'plus_0_1_2': { 
+                    mlsCode: '1.OA.A.6',
+                    mlsDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10. Use strategies such as **counting on**.',
+                    ccssCode: 'CCSS.MATH.CONTENT.1.OA.C.6',
+                    ccssDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10. Use strategies such as **counting on**.',
+                    iCanStatement: 'I can quickly add 0, 1, or 2 to a number.',
+                    gradeLevel: '1st Grade' // NEW
+                },
+                'doubles': { 
+                    mlsCode: '1.OA.A.6',
+                    mlsDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10. Use strategies such as **doubles** (e.g., 8 + 8 = 16).',
+                    ccssCode: 'CCSS.MATH.CONTENT.1.OA.C.6',
+                    ccssDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10. Use strategies such as **doubles** (e.g., 8 + 8 = 16).',
+                    iCanStatement: 'I can use my knowledge of "doubles" (like 4+4) to find the sum quickly.',
+                    gradeLevel: '1st Grade' // NEW
+                },
+                'near_doubles': { 
+                    mlsCode: '1.OA.A.6',
+                    mlsDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10. Use strategies such as **doubles plus/minus one** (e.g., 7 + 8 = 7 + 7 + 1).',
+                    ccssCode: 'CCSS.MATH.CONTENT.1.OA.C.6',
+                    ccssDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10. Use strategies such as **doubles plus/minus one** (e.g., 7 + 8 = 7 + 7 + 1).',
+                    iCanStatement: 'I can use doubles facts to solve a "near double" problem (like 4+5).',
+                    gradeLevel: '1st Grade' // NEW
+                },
+                'ten_and_some_more': { 
+                    mlsCode: 'K.NBT.A.1',
+                    mlsDescription: 'Compose and decompose numbers from 11 to 19 into ten ones and some further ones, e.g., by using objects or drawings, and record each composition or decomposition by a drawing or equation (e.g., 18 = 10 + 8).',
+                    ccssCode: 'CCSS.MATH.CONTENT.K.NBT.A.1',
+                    ccssDescription: 'Compose and decompose numbers from 11 to 19 into ten ones and some further ones, e.g., by using objects or drawings, and record each composition or decomposition by a drawing or equation (e.g., 18 = 10 + 8).',
+                    iCanStatement: 'I can add 10 to any single-digit number.',
+                    gradeLevel: 'Kindergarten/1st Grade' // NEW
+                },
+                'make_10_bridge': {
+                    mlsCode: '1.OA.A.6',
+                    mlsDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10. Use strategies such as counting on; **making ten** (e.g., 8 + 6 = 8 + 2 + 4 = 10 + 4 = 14).',
+                    ccssCode: 'CCSS.MATH.CONTENT.1.OA.C.6',
+                    ccssDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10. Use strategies such as counting on; **making ten** (e.g., 8 + 6 = 8 + 2 + 4 = 10 + 4 = 14).',
+                    iCanStatement: 'I can break apart a number to help me make a 10 and find the sum.',
+                    gradeLevel: '1st Grade' // NEW
+                },
+                'two_digit_add_no_regroup': {
+                    mlsCode: '2.NBT.B.5',
+                    mlsDescription: 'Fluently add and subtract within 100 using strategies based on **place value** and properties of operations.',
+                    ccssCode: 'CCSS.MATH.CONTENT.2.NBT.B.5',
+                    ccssDescription: 'Fluently add and subtract within 100 using strategies based on **place value** and properties of operations.',
+                    iCanStatement: 'I can quickly add two-digit numbers (up to 100) when I do not need to carry a ten.',
+                    gradeLevel: '2nd Grade' // NEW
+                },
+                'add_multiples_10_100': {
+                    mlsCode: '1.NBT.C.4',
+                    mlsDescription: 'Add within 100, including adding a two-digit number and a one-digit number, and adding a two-digit number and a multiple of 10, using concrete models or drawings and strategies based on place value.',
+                    ccssCode: 'CCSS.MATH.CONTENT.1.NBT.C.4',
+                    ccssDescription: 'Add within 100, including adding a two-digit number and a one-digit number, and adding a two-digit number and a multiple of 10, using concrete models or drawings and strategies based on place value.',
+                    iCanStatement: 'I can quickly add numbers that are multiples of 10 (like 20 + 30) or multiples of 100 (like 200 + 300).',
+                    gradeLevel: '1st/2nd Grade' // NEW
+                },
+                'two_digit_add_ones_regroup': {
+                    mlsCode: '2.NBT.B.5',
+                    mlsDescription: 'Fluently add and subtract within 100 using strategies based on **place value** and properties of operations.',
+                    ccssCode: 'CCSS.MATH.CONTENT.2.NBT.B.5',
+                    ccssDescription: 'Fluently add and subtract within 100 using strategies based on **place value** and properties of operations.',
+                    iCanStatement: 'I can add two-digit numbers and correctly carry a ten when the ones column adds up to more than 9.',
+                    gradeLevel: '2nd Grade' // NEW
+                },
+                'three_digit_add_general_regroup': {
+                    mlsCode: '3.NBT.A.2',
+                    mlsDescription: 'Fluently add and subtract within 1000 using strategies and algorithms based on place value, properties of operations, and/or the relationship between addition and subtraction.',
+                    ccssCode: 'CCSS.MATH.CONTENT.3.NBT.A.2',
+                    ccssDescription: 'Fluently add and subtract within 1000 using strategies and algorithms based on place value, properties of operations, and/or the relationship between addition and subtraction.',
+                    iCanStatement: 'I can add three-digit numbers and correctly regroup (carry) when needed.',
+                    gradeLevel: '3rd Grade' // NEW
+                },
+                'default': { 
+                    mlsCode: '1.OA.A.6',
+                    mlsDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10.',
+                    ccssCode: 'CCSS.MATH.CONTENT.1.OA.C.6',
+                    ccssDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10.',
+                    iCanStatement: 'I can fluently add single-digit numbers to find the correct sum.',
+                    gradeLevel: '1st Grade' // NEW
+                }
+            },
+            
+            // --- SUBTRACTION STANDARDS ---
+            'subtract': {
+                'subtraction_within_5': {
+                    mlsCode: 'K.OA.A.1',
+                    mlsDescription: 'Represent addition and subtraction with objects, fingers, mental images, drawings, sounds (e.g., claps), acting out situations, verbal explanations, expressions, or equations.',
+                    ccssCode: 'CCSS.MATH.CONTENT.K.OA.A.1',
+                    ccssDescription: 'Represent addition and subtraction with objects, fingers, mental images, drawings, sounds (e.g., claps), acting out situations, verbal explanations, expressions, or equations.',
+                    iCanStatement: 'I can show how to subtract small numbers (up to 5) using objects, pictures, or my fingers.',
+                    gradeLevel: 'Kindergarten' // NEW
+                },
+                'two_digit_sub_tens_regroup': {
+                    mlsCode: '2.NBT.B.5',
+                    mlsDescription: 'Fluently add and subtract within 100 using strategies based on **place value** (focusing on borrowing/regrouping).',
+                    ccssCode: 'CCSS.MATH.CONTENT.2.NBT.B.5',
+                    ccssDescription: 'Fluently add and subtract within 100 using strategies based on **place value** (focusing on borrowing/regrouping).',
+                    iCanStatement: 'I can subtract two-digit numbers and correctly regroup (borrow) a ten from the tens column.',
+                    gradeLevel: '2nd Grade' // NEW
+                },
+                'three_digit_sub_across_zeros': {
+                    mlsCode: '3.NBT.A.2',
+                    mlsDescription: 'Fluently add and subtract within 1000 using strategies and algorithms based on place value, properties of operations, and/or the relationship between addition and subtraction.',
+                    ccssCode: 'CCSS.MATH.CONTENT.3.NBT.A.2',
+                    ccssDescription: 'Fluently add and subtract within 1000 using strategies and algorithms based on place value, properties of operations, and/or the relationship between addition and subtraction.',
+                    iCanStatement: 'I can subtract three-digit numbers even when I have to regroup (borrow) across one or more zeros.',
+                    gradeLevel: '3rd Grade' // NEW
+                },
+                'two_digit_sub_no_regroup': {
+                    mlsCode: '2.NBT.B.5',
+                    mlsDescription: 'Fluently add and subtract within 100 using strategies based on **place value** and properties of operations.',
+                    ccssCode: 'CCSS.MATH.CONTENT.2.NBT.B.5',
+                    ccssDescription: 'Fluently add and subtract within 100 using strategies based on **place value** and properties of operations.',
+                    iCanStatement: 'I can quickly subtract two-digit numbers when I do not need to regroup (borrow).',
+                    gradeLevel: '2nd Grade' // NEW
+                },
+                'default': { 
+                    mlsCode: '1.OA.A.6',
+                    mlsDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10.',
+                    ccssCode: 'CCSS.MATH.CONTENT.1.OA.C.6',
+                    ccssDescription: 'Add and subtract within 20, demonstrating fluency for addition and subtraction within 10.',
+                    iCanStatement: 'I can fluently subtract single-digit numbers to find the correct difference.',
+                    gradeLevel: '1st Grade' // NEW
+                }
+            },
+
+            // --- MULTIPLICATION STANDARDS ---
+            'multiply': {
+                'single_digit_random': {
+                    mlsCode: '3.OA.A.1',
+                    mlsDescription: 'Interpret products of whole numbers (e.g., interpret 5 &times; 7 as the total number of objects in 5 groups of 7 objects each).',
+                    ccssCode: 'CCSS.MATH.CONTENT.3.OA.A.1',
+                    ccssDescription: 'Interpret products of whole numbers (e.g., interpret 5 &times; 7 as the total number of objects in 5 groups of 7 objects each).',
+                    iCanStatement: 'I can understand that multiplication is combining equal groups, like finding the total of 5 groups with 7 things in each group.',
+                    gradeLevel: '3rd Grade' // NEW
+                },
+                'mult_by_multiples_10': {
+                    mlsCode: '3.NBT.A.3',
+                    mlsDescription: 'Multiply one-digit whole numbers by multiples of 10 in the range 10-90 (e.g., 9 &times; 80) using strategies based on place value and properties of operations.',
+                    ccssCode: 'CCSS.MATH.CONTENT.3.NBT.A.3',
+                    ccssDescription: 'Multiply one-digit whole numbers by multiples of 10 in the range 10-90 (e.g., 9 &times; 80) using strategies based on place value and properties of operations.',
+                    iCanStatement: 'I can multiply a single-digit number by a multiple of 10 (like 7 &times; 40).',
+                    gradeLevel: '3rd Grade' // NEW
+                },
+                 'single_x_two_with_regroup': {
+                    mlsCode: '4.NBT.B.5',
+                    mlsDescription: 'Multiply a whole number of up to four digits by a one-digit whole number, and multiply two two-digit numbers, using strategies based on place value and the properties of operations.',
+                    ccssCode: 'CCSS.MATH.CONTENT.4.NBT.B.5',
+                    ccssDescription: 'Multiply a whole number of up to four digits by a one-digit whole number, and multiply two two-digit numbers, using strategies based on place value and the properties of operations.',
+                    iCanStatement: 'I can multiply a two-digit number by a single-digit number, remembering to regroup (carry) when I need to.',
+                    gradeLevel: '4th Grade' // NEW
+                },
+                'default': { 
+                    mlsCode: '3.OA.C.7',
+                    mlsDescription: 'Fluently multiply and divide within 100, using strategies such as the relationship between multiplication and division.',
+                    ccssCode: 'CCSS.MATH.CONTENT.3.OA.C.7',
+                    ccssDescription: 'Fluently multiply and divide within 100, using strategies such as the relationship between multiplication and division.',
+                    iCanStatement: 'I can fluently multiply single-digit numbers to find the correct product.',
+                    gradeLevel: '3rd Grade' // NEW
+                }
+            },
+
+            // --- DIVISION STANDARDS ---
+            'divide': {
+                'two_digit_div_no_remainder': {
+                    mlsCode: '4.NBT.B.6',
+                    mlsDescription: 'Find whole-number quotients and remainders with up to four-digit dividends and one-digit divisors, using strategies based on place value.',
+                    ccssCode: 'CCSS.MATH.CONTENT.4.NBT.B.6',
+                    ccssDescription: 'Find whole-number quotients and remainders with up to four-digit dividends and one-digit divisors, using strategies based on place value.',
+                    iCanStatement: 'I can divide two-digit numbers by a single-digit number with no remainder.',
+                    gradeLevel: '4th Grade' // NEW
+                },
+                'two_digit_div_with_remainder': {
+                    mlsCode: '4.NBT.B.6',
+                    mlsDescription: 'Find whole-number quotients and **remainders** with up to four-digit dividends and one-digit divisors, using strategies based on place value.',
+                    ccssCode: 'CCSS.MATH.CONTENT.4.NBT.B.6',
+                    ccssDescription: 'Find whole-number quotients and **remainders** with up to four-digit dividends and one-digit divisors, using strategies based on place value.',
+                    iCanStatement: 'I can divide two-digit numbers by a single-digit number and find the whole-number quotient and the remainder.',
+                    gradeLevel: '4th Grade' // NEW
+                },
+                'default': { 
+                    mlsCode: '3.OA.C.7',
+                    mlsDescription: 'Fluently multiply and divide within 100, using strategies such as the relationship between multiplication and division.',
+                    ccssCode: 'CCSS.MATH.CONTENT.3.OA.C.7',
+                    ccssDescription: 'Fluently multiply and divide within 100, using strategies such as the relationship between multiplication and division.',
+                    iCanStatement: 'I can fluently divide numbers to find the correct quotient.',
+                    gradeLevel: '3rd Grade' // NEW
+                }
+            }
+        };
+
+
+        /**
+         * Helper function to get a random integer between min and max (inclusive).
+         */
+        const getRandomInt = (min, max) => {
+            min = Math.ceil(min);
+            max = Math.floor(max);
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        };
+
+        /**
+         * Calculates the result of a problem.
+         */
+        const calculateResult = (op1, op2, operation) => {
+            if (operation === 'add') return op1 + op2;
+            if (operation === 'subtract') return op1 - op2;
+            if (operation === 'multiply') return op1 * op2;
+            // Division returns a float result, we handle the remainder/quotient formatting in rendering.
+            if (operation === 'divide') return op1 / op2; 
+            return NaN;
+        };
+        
+        /**
+         * Gets the title for the printed worksheet.
+         */
+        const getWorksheetTitle = (operation) => {
+            const opNames = {
+                'add': 'Addition', 
+                'subtract': 'Subtraction', 
+                'multiply': 'Multiplication', 
+                'divide': 'Division'
+            };
+            
+            return opNames[operation] || 'Math Practice';
+        };
+
+        /**
+         * Displays the appropriate MLS and CCSS based on the current selection.
+         */
+        const displayStandards = (operation, strategy) => {
+            const opStandards = STANDARDS_MAP[operation];
+            // Check for specific strategy standard first, fallback to 'default'
+            const standard = opStandards[strategy] || opStandards['default'];
+
+            if (standard) {
+                // NEW: Display the grade level
+                gradeLevelDisplayEl.textContent = standard.gradeLevel;
+
+                mlsCodeEl.textContent = standard.mlsCode;
+                // Use innerHTML for the descriptions since we converted math to HTML entities (like &times;)
+                mlsDescriptionEl.innerHTML = standard.mlsDescription; 
+                ccssCodeEl.textContent = standard.ccssCode;
+                ccssDescriptionEl.innerHTML = standard.ccssDescription;
+                iCanStatementEl.textContent = standard.iCanStatement; 
+            } else {
+                 // Fallback if the standard is missing in the map
+                gradeLevelDisplayEl.textContent = 'N/A'; // NEW
+                mlsCodeEl.textContent = 'N/A';
+                mlsDescriptionEl.textContent = 'Standard not mapped for this strategy.';
+                ccssCodeEl.textContent = 'N/A';
+                ccssDescriptionEl.textContent = 'Standard not mapped for this strategy.';
+                iCanStatementEl.textContent = 'I can complete the selected type of problem!';
+            }
+        };
+
+
+        /**
+         * Generates a single math problem based on the provided strategy.
+         * * @param {string} operation The selected operation ('add', 'subtract', etc.).
+         * @param {string} currentStrategy The value of the currently active strategy dropdown.
+         * @returns {object} {op1, op2, operator, result, [remainder]}
+         */
+        const generateProblem = (operation, currentStrategy) => { 
+            
+            // --- 0. Setup ---
+            const operatorSymbol = (operation === 'add') ? '+' : 
+                                   (operation === 'subtract') ? '-' : 
+                                   (operation === 'multiply') ? '×' : '÷';
+            let op1, op2;
+            let result;
+            let remainder = 0; 
+
+            // --- 1. Custom/Procedural Addition Logic ---
+            if (operation === 'add') {
+                if (currentStrategy === 'sums_within_5') {
+                    const max = 5;
+                    op1 = getRandomInt(0, max);
+                    op2 = getRandomInt(0, max - op1);
+                } else if (currentStrategy === 'plus_0_1_2') {
+                    // FIX: Ensures both operands are single digits (0-9)
+                    const nonStrategyOperand = getRandomInt(3, 9); // Enforce single digit up to 9
+                    const strategyOperand = getRandomInt(0, 2); 
+                    if (Math.random() < 0.5) {
+                        op1 = nonStrategyOperand;
+                        op2 = strategyOperand;
+                    } else {
+                        op1 = strategyOperand;
+                        op2 = nonStrategyOperand;
+                    }
+                } else if (currentStrategy === 'ten_and_some_more') {
+                    op1 = 10;
+                    op2 = getRandomInt(1, 9);
+                } else if (currentStrategy === 'doubles') {
+                    op1 = getRandomInt(1, 10);
+                    op2 = op1;
+                } else if (currentStrategy === 'near_doubles') {
+                    op1 = getRandomInt(2, 10);
+                    op2 = op1 + (Math.random() < 0.5 ? 1 : -1);
+                } else if (currentStrategy === 'make_10_bridge') {
+                    // One number 6-9, other number 3-7, to force crossing 10
+                    op1 = getRandomInt(6, 9);
+                    op2 = getRandomInt(3, 7);
+                } else if (currentStrategy === 'two_digit_add_no_regroup') {
+                    const ones1 = getRandomInt(0, 9);
+                    const ones2 = getRandomInt(0, 9 - ones1); 
+                    const tens1 = getRandomInt(1, 8);
+                    const tens2 = getRandomInt(1, 9 - tens1); 
+                    op1 = (tens1 * 10) + ones1;
+                    op2 = (tens2 * 10) + ones2;
+                } else if (currentStrategy === 'add_multiples_10_100') {
+                    const factor = getRandomInt(0, 1) === 0 ? 10 : 100;
+                    op1 = getRandomInt(1, 9) * factor;
+                    op2 = getRandomInt(1, 9) * factor;
+                } else if (currentStrategy === 'two_digit_add_ones_regroup') {
+                    const ones1 = getRandomInt(1, 9);
+                    const ones2 = getRandomInt(10 - ones1, 9); 
+                    const tens1 = getRandomInt(1, 9);
+                    const tens2 = getRandomInt(1, 9 - tens1); 
+                    op1 = (tens1 * 10) + ones1;
+                    op2 = (tens2 * 10) + ones2;
+                } else if (currentStrategy === 'three_digit_add_general_regroup') {
+                    op1 = getRandomInt(100, 999);
+                    op2 = getRandomInt(100, 999);
+                }
+            }
+            
+            // --- 2. Custom/Procedural Subtraction Logic ---
+            else if (operation === 'subtract') {
+                if (currentStrategy === 'subtraction_within_5') {
+                    op1 = getRandomInt(1, 5);
+                    op2 = getRandomInt(0, op1);
+                } else if (currentStrategy === 'minus_0_1_2') {
+                    // FIX: Ensures both operands are single digits (0-9)
+                    const strategyOperand = getRandomInt(0, 2);
+                    // Minuend (op1) must be at least op2 and at most 9
+                    const nonStrategyOperand = getRandomInt(strategyOperand, 9); 
+                    op1 = nonStrategyOperand;
+                    op2 = strategyOperand;
+                } else if (currentStrategy === 'subtraction_doubles') {
+                    op1 = getRandomInt(2, 20);
+                    op2 = op1 / 2; // Subtracting half of the total
+                } else if (currentStrategy === 'subtraction_near_doubles') {
+                    const doubleBase = getRandomInt(2, 10);
+                    op1 = doubleBase * 2 + 1;
+                    op2 = doubleBase; // Result is 1
+                } else if (currentStrategy === 'two_digit_sub_no_regroup') {
+                    const ones1 = getRandomInt(0, 9);
+                    const ones2 = getRandomInt(0, ones1); 
+                    const tens1 = getRandomInt(2, 9);
+                    const tens2 = getRandomInt(1, tens1 - 1); 
+                    op1 = (tens1 * 10) + ones1; 
+                    op2 = (tens2 * 10) + ones2; 
+                } else if (currentStrategy === 'sub_multiples_10_100') {
+                    const factor = getRandomInt(0, 1) === 0 ? 10 : 100;
+                    let num1 = getRandomInt(5, 9) * factor; 
+                    let num2 = getRandomInt(1, num1/factor - 1) * factor; 
+                    op1 = num1;
+                    op2 = num2;
+                } else if (currentStrategy === 'two_digit_sub_tens_regroup') {
+                    const ones1 = getRandomInt(0, 5); 
+                    const ones2 = getRandomInt(ones1 + 1, 9); 
+                    const tens1 = getRandomInt(2, 9);
+                    const tens2 = getRandomInt(1, tens1 - 1); 
+                    op1 = (tens1 * 10) + ones1;
+                    op2 = (tens2 * 10) + ones2;
+                } else if (currentStrategy === 'three_digit_sub_across_zeros') {
+                    let h1 = getRandomInt(3, 9); 
+                    let o1 = getRandomInt(0, 4); 
+                    
+                    op1 = (h1 * 100) + o1; 
+                    
+                    let h2 = getRandomInt(1, h1 - 1); 
+                    let t2 = getRandomInt(1, 9); 
+                    let o2 = getRandomInt(o1 + 1, 9); 
+                    op2 = (h2 * 100) + (t2 * 10) + o2;
+                    
+                    while (op1 <= op2 || Math.floor((op1 % 100) / 10) !== 0) {
+                         h1 = getRandomInt(3, 9); 
+                         o1 = getRandomInt(0, 4); 
+                         h2 = getRandomInt(1, h1 - 1); 
+                         t2 = getRandomInt(1, 9);
+                         o2 = getRandomInt(o1 + 1, 9); 
+                         
+                         op1 = h1 * 100 + o1; 
+                         op2 = (h2 * 100) + (t2 * 10) + o2;
+                    }
+                }
+            }
+            
+            // --- 3. Custom/Procedural Multiplication Logic ---
+            else if (operation === 'multiply') {
+                if (currentStrategy === 'mult_by_2') {
+                    op1 = 2; op2 = getRandomInt(3, 12);
+                } else if (currentStrategy === 'mult_by_5') {
+                    op1 = 5; op2 = getRandomInt(3, 12);
+                } else if (currentStrategy === 'mult_by_10') {
+                    op1 = 10; op2 = getRandomInt(3, 12);
+                } else if (currentStrategy === 'mult_by_multiples_10') {
+                    op1 = getRandomInt(2, 9); 
+                    op2 = getRandomInt(1, 9) * 10; 
+                } else if (currentStrategy === 'single_x_two_no_regroup') {
+                    op1 = getRandomInt(2, 4); 
+                    let t2 = getRandomInt(1, 9); 
+                    let o2 = getRandomInt(1, 9); 
+                    
+                    while (op1 * o2 >= 10) {
+                        o2 = getRandomInt(1, 9);
+                    }
+                    op2 = (t2 * 10) + o2; 
+                } else if (currentStrategy === 'single_x_two_with_regroup') {
+                    op1 = getRandomInt(2, 9); 
+                    let t2 = getRandomInt(1, 9); 
+                    let o2 = getRandomInt(1, 9); 
+                    
+                    while (op1 * o2 < 10) {
+                        o2 = getRandomInt(1, 9);
+                    }
+                    op2 = (t2 * 10) + o2; 
+                }
+            }
+            
+            // --- 4. Custom/Procedural Division Logic ---
+            else if (operation === 'divide') {
+                if (currentStrategy === 'div_by_2') {
+                    op2 = 2; 
+                    const quotient = getRandomInt(3, 12);
+                    op1 = op2 * quotient;
+                } else if (currentStrategy === 'div_by_5') {
+                    op2 = 5; 
+                    const quotient = getRandomInt(3, 12);
+                    op1 = op2 * quotient;
+                } else if (currentStrategy === 'div_by_10') {
+                    op2 = 10; 
+                    const quotient = getRandomInt(3, 12);
+                    op1 = op2 * quotient;
+                } else if (currentStrategy === 'div_multiples_10_100') {
+                    const factor = getRandomInt(1, 2); 
+                    const divisor = getRandomInt(2, 9);
+                    let quotientBase = getRandomInt(2, 9);
+                    
+                    if ((quotientBase % divisor) !== 0) {
+                        quotientBase = divisor * getRandomInt(2, 9); 
+                    }
+                    
+                    op1 = quotientBase * Math.pow(10, factor); 
+                    op2 = divisor; 
+                    result = op1 / op2;
+                } else if (currentStrategy === 'two_digit_div_no_remainder') {
+                    const divisor = getRandomInt(2, 9);
+                    const quotient = getRandomInt(10, Math.floor(99 / divisor)); 
+                    op1 = divisor * quotient; 
+                    op2 = divisor; 
+                    result = quotient;
+                } else if (currentStrategy === 'two_digit_div_with_remainder') {
+                    let divisor, quotient, tempOp1;
+                    let attempts = 0;
+                    do {
+                        divisor = getRandomInt(2, 9);
+                        quotient = getRandomInt(3, Math.floor(99 / divisor) - 1); 
+                        remainder = getRandomInt(1, divisor - 1); 
+                        tempOp1 = (divisor * quotient) + remainder;
+                        attempts++;
+                    } while (tempOp1 < 10 || tempOp1 > 99 || remainder === 0 || attempts > 50);
+
+                    op1 = tempOp1; 
+                    op2 = divisor; 
+                    result = quotient;
+                }
+            }
+
+
+            // --- 5. Fallback/Default Logic (Only runs if op1 is still undefined) ---
+            if (op1 === undefined) { 
+                const MAX_FACT = 12; // Max value for default basic facts
+
+                if (operation === 'add') {
+                    op1 = getRandomInt(0, MAX_FACT);
+                    op2 = getRandomInt(0, MAX_FACT);
+                } else if (operation === 'subtract') {
+                    op1 = getRandomInt(5, MAX_FACT + 5);
+                    op2 = getRandomInt(0, op1); 
+                } else if (operation === 'multiply') {
+                    op1 = getRandomInt(0, 10);
+                    op2 = getRandomInt(0, 10);
+                } else if (operation === 'divide') {
+                    const quotient = getRandomInt(1, 10); 
+                    const divisor = getRandomInt(1, 10);
+                    op1 = divisor * quotient; 
+                    op2 = divisor; 
+                    result = quotient;
+                }
+            }
+
+
+            // Final calculation if not already set 
+            if (typeof result === 'undefined') {
+                result = calculateResult(op1, op2, operation);
+            }
+
+            // Division with remainder should return the integer quotient and the remainder
+            if (operation === 'divide' && currentStrategy === 'two_digit_div_with_remainder') {
+                return { op1, op2, operator: operatorSymbol, result: Math.floor(result), remainder: op1 % op2 };
+            }
+            
+            return { op1, op2, operator: operatorSymbol, result: result };
+        };
+
+        /**
+         * Renders the generated problems into the 4x6 grid.
+         */
+        const renderProblems = (problems, showAnswers) => {
+            problemGrid.innerHTML = ''; 
+            problemGrid.classList.remove('justify-center');
+            problemGrid.classList.add('grid');
+            
+            problems.forEach((p, index) => {
+                const cell = document.createElement('div');
+                cell.className = 'problem-cell';
+                
+                let answerContent = '';
+                if (showAnswers) {
+                    if (p.operator === '÷' && p.remainder > 0) {
+                        answerContent = `${Math.floor(p.result)} R ${p.remainder}`;
+                    } else if (p.operator === '÷') {
+                        answerContent = Math.round(p.result);
+                    } else {
+                        answerContent = p.result;
+                    }
+                }
+
+                const isDivision = p.operator === '÷';
+                const isEvenIndex = index % 2 === 0;
+
+                let isVertical = false;
+                let useFraction = false;
+                
+                if (isDivision) {
+                    isVertical = false; 
+                    useFraction = !isEvenIndex; 
+                } else {
+                    isVertical = isEvenIndex;
+                }
+
+                if (!isVertical) {
+                    cell.classList.add('horizontal-problem');
+                    
+                    if (isDivision && useFraction) {
+                         // Using MathML for basic fractions, though it's optional and may not be supported widely. 
+                         const mathFraction = `
+                            <math display="inline">
+                                <mfrac>
+                                    <mn>${p.op1}</mn>
+                                    <mn>${p.op2}</mn>
+                                </mfrac>
+                            </math>
+                        `;
+
+                        cell.innerHTML = `
+                            <div class="centered-content">
+                                ${mathFraction} =
+                                <span class="answer-space text-center text-blue-700">
+                                    ${answerContent}
+                                </span>
+                            </div>
+                        `;
+                    } else {
+                        cell.innerHTML = `
+                            <div class="horizontal-content">
+                                ${p.op1} ${p.operator} ${p.op2} =
+                                <span class="answer-space text-center text-blue-700">
+                                    ${answerContent}
+                                </span>
+                            </div>
+                        `;
+                    }
+                } else { 
+                    cell.classList.add('vertical-problem');
+                    cell.innerHTML = `
+                        <div class="vertical-content-wrapper">
+                            <div class="problem-operand text-right">${p.op1}</div>
+                            <div class="problem-operand text-right">
+                                ${p.operator} ${p.op2}
+                            </div>
+                            <div class="problem-line"></div>
+                            <div class="problem-operand text-right text-blue-700 h-4 answer-line-print">
+                                ${answerContent}
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                problemGrid.appendChild(cell);
+            });
+        };
+
+
+        /**
+         * Toggles the visibility of the Strategy dropdowns based on the selected operation.
+         */
+        const toggleStrategySelect = () => {
+            const operation = operationSelect.value;
+            
+            // Hide all strategy containers first
+            additionStrategyContainer.classList.add('hidden');
+            subtractionStrategyContainer.classList.add('hidden');
+            multiplicationStrategyContainer.classList.add('hidden');
+            divisionStrategyContainer.classList.add('hidden'); 
+
+            // Show the appropriate container and get the current strategy value
+            let strategySelect;
+            if (operation === 'add') {
+                additionStrategyContainer.classList.remove('hidden');
+                strategySelect = additionStrategySelect;
+            } else if (operation === 'subtract') {
+                subtractionStrategyContainer.classList.remove('hidden');
+                strategySelect = subtractionStrategySelect;
+            } else if (operation === 'multiply') { 
+                multiplicationStrategyContainer.classList.remove('hidden');
+                strategySelect = multiplicationStrategySelect;
+            } else if (operation === 'divide') { 
+                divisionStrategyContainer.classList.remove('hidden');
+                strategySelect = divisionStrategySelect;
+            }
+
+            // Update standards display whenever the operation selection changes
+            const currentStrategy = strategySelect ? strategySelect.value : 'none';
+            displayStandards(operation, currentStrategy);
+        };
+
+
+        /**
+         * Toggles the display of answers on the worksheet.
+         */
+        const toggleAnswers = () => {
+            isAnswersShown = !isAnswersShown;
+            renderProblems(currentProblems, isAnswersShown);
+            toggleAnswersBtn.textContent = isAnswersShown ? 'Hide Answers' : 'Show Answers';
+            toggleAnswersBtn.classList.toggle('bg-red-500', isAnswersShown);
+            toggleAnswersBtn.classList.toggle('hover:bg-red-600', isAnswersShown);
+            toggleAnswersBtn.classList.toggle('bg-indigo-500', !isAnswersShown);
+            toggleAnswersBtn.classList.toggle('hover:bg-indigo-600', !isAnswersShown);
+        };
+
+
+        /**
+         * Main function to handle form submission and problem generation.
+         */
+        const handleFormSubmit = (event) => {
+            event.preventDefault();
+
+            const operation = operationSelect.value;
+            const additionStrategy = additionStrategySelect.value;
+            const subtractionStrategy = subtractionStrategySelect.value;
+            const multiplicationStrategy = multiplicationStrategySelect.value;
+            const divisionStrategy = divisionStrategySelect.value;
+
+            // Determine the current strategy selected for the current operation
+            const strategyMap = {
+                'add': additionStrategy,
+                'subtract': subtractionStrategy,
+                'multiply': multiplicationStrategy,
+                'divide': divisionStrategy,
+            };
+            const currentStrategy = strategyMap[operation];
+            
+            // 1. Update Standards
+            displayStandards(operation, currentStrategy);
+            
+            // 2. Reset Answer Visibility
+            isAnswersShown = false; 
+            toggleAnswersBtn.textContent = 'Show Answers';
+            toggleAnswersBtn.classList.remove('bg-red-500', 'hover:bg-red-600');
+            toggleAnswersBtn.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+
+            // 3. Update Printable Header Title
+            const title = getWorksheetTitle(operation);
+            document.getElementById('worksheet-title-display').textContent = title;
+
+            // 4. Generate Problems
+            currentProblems = []; 
+            for (let i = 0; i < PROBLEM_COUNT; i++) {
+                let problem;
+                let attempts = 0;
+                do {
+                    // Pass the single determined currentStrategy 
+                    problem = generateProblem(operation, currentStrategy);
+                    attempts++;
+                } while (
+                    (problem.op1 === 0 && problem.op2 === 0) || 
+                    (operation === 'subtract' && problem.result < 0) ||
+                    (operation === 'divide' && problem.op2 === 0) ||
+                    attempts > 100 
+                ); 
+
+                currentProblems.push(problem);
+            }
+
+            // 5. Render
+            renderProblems(currentProblems, isAnswersShown);
+        };
+
+        // Attach event listeners
+        form.addEventListener('submit', handleFormSubmit);
+        toggleAnswersBtn.addEventListener('click', toggleAnswers);
+        operationSelect.addEventListener('change', toggleStrategySelect);
+        
+        // Strategy dropdown change listeners also trigger standards update
+        additionStrategySelect.addEventListener('change', () => displayStandards('add', additionStrategySelect.value));
+        subtractionStrategySelect.addEventListener('change', () => displayStandards('subtract', subtractionStrategySelect.value));
+        multiplicationStrategySelect.addEventListener('change', () => displayStandards('multiply', multiplicationStrategySelect.value));
+        divisionStrategySelect.addEventListener('change', () => displayStandards('divide', divisionStrategySelect.value));
+
+
+        // Generate problems and display standards on load with default settings
+        document.addEventListener('DOMContentLoaded', () => {
+             // Initialize visibility and standards on load
+             toggleStrategySelect();
+             // Simulate initial submission
+             handleFormSubmit(new Event('submit'));
+        });
+
+    </script>
+</body>
+</html>
